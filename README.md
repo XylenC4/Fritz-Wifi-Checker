@@ -6,7 +6,7 @@
 > (`cmd wifi connect-network … -b <bssid>`), forget/rejoin networks, and read link data with `iw`.
 > On first start, grant the app root in Magisk. Without root, Connect and Start fail.
 
-Android app (Kotlin, WebView + local web server) for testing the WLAN of AVM FRITZ!Box routers, e.g. after a repair:
+Android app (Kotlin, WebView + local web server) for testing the WLAN of FRITZ!Box routers, e.g. after a repair:
 
 - **Live link data** under ping load: signal, bitrate, MCS/NSS, retries, packet loss – per band (2.4 / 5 GHz)
 - **Box receive level per antenna chain**, read from the box's support data – shows a weak or dead chain
@@ -45,5 +45,5 @@ The UI lives in `app/src/main/assets/index.html`. See `DEVICE-NOTES.md` for note
 
 ## Disclaimer
 
-Not affiliated with AVM. FRITZ!Box is a trademark of AVM GmbH. Changing box settings and Wi-Fi profiles
+Not affiliated with FRITZ! GmbH (formerly AVM GmbH). FRITZ! and FRITZ!Box are trademarks of FRITZ! GmbH. Changing box settings and Wi-Fi profiles
 is at your own risk.
