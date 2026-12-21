@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WLAN Test Bench</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2433; --muted: #667085; --line: #e4e7ec; --grid: #eef0f3;
+    --accent: #0b63ce; --ok: #1a7f37; --warn: #b54708; --bad: #c4320a;
+    --c0: #0b63ce; --c1: #e8590c; --c2: #2b8a3e; --c3: #7048e8; --c4: #343a40;
+    --b24: #0b63ce; --b5: #7048e8;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  nav.jump { display: flex; gap: 6px; }
+  nav.jump a { font-size: 12px; font-weight: 650; text-decoration: none; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #eef0f3; color: var(--muted); }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.run { background: #e7f5ec; color: var(--ok); }
+  .pill.run::before { animation: blink 1.2s infinite; }
+  .pill.busy { background: #fff4e5; color: var(--warn); }
+  @keyframes blink { 50% { opacity: .25; } }
+  .spacer { flex: 1; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 650; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; }
+  .field { display: grid; gap: 4px; }
+  .field label, .field .lab { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select, input[type=password], input[type=text] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-width: 140px; }
+  .check { display: flex; gap: 6px; align-items: center; padding: 7px 0; white-space: nowrap; }
+  .checks { display: flex; gap: 14px; }
+  button { font: inherit; font-weight: 650; border: 0; border-radius: 8px; padding: 9px 22px; cursor: pointer; }
+  #btn.start { background: var(--accent); color: #fff; }
+  #btn.stop { background: var(--bad); color: #fff; }
+  #btn:disabled { opacity: .5; cursor: default; }
+  .boxes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .boxes b { color: var(--ink); font-weight: 600; }
+  .band { display: grid; gap: 16px; scroll-margin-top: 70px; }
+  .bandhead { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; padding-bottom: 6px; border-bottom: 2px solid var(--bc); }
+  .bandhead h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; color: var(--bc); }
+  .bandhead span { color: var(--muted); font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .kpi .l { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; letter-spacing: -.02em; }
+  .kpi .v small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi.lost { border-color: #f4b8a5; background: #fff7f4; }
+  .chains { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .chain { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .chain .name { font-size: 12px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+  .chain .name i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .chain .val { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .chain .val small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .chain .bar { height: 6px; background: var(--grid); border-radius: 3px; margin-top: 6px; }
+  .chain .bar span { display: block; height: 100%; border-radius: 3px; transition: width .4s; }
+  .chain .meta { font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .chain.weak { border-color: #f4b8a5; background: #fff7f4; }
+  .chain.weak .meta { color: var(--bad); font-weight: 600; }
+  .verdict { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-weight: 600; background: #eef0f3; color: var(--muted); }
+  .verdict.good { background: #e7f5ec; color: var(--ok); }
+  .verdict.bad { background: #fdece6; color: var(--bad); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .chart { position: relative; height: 220px; }
+  .chart.overview { height: 440px; }
+  .chart canvas { cursor: grab; }
+  .navwrap { height: 54px; margin-top: 6px; }
+  .navwrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .ovhead { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .ovhead h2 { margin: 0; }
+  .zb { min-width: 38px; padding: 5px 10px; font-size: 15px; }
+  .zstate { font-size: 12px; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .zstate.live { color: var(--ok); font-weight: 600; } .zstate.held { color: var(--warn); font-weight: 600; }
+  .overview-legend { gap: 6px 18px; }
+  .overview-legend .lane { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .overview-legend .lane b { color: var(--ink); font-weight: 650; }
+  .overview-legend .tog { cursor: pointer; user-select: none; }
+  .overview-legend .tog.off { opacity: .35; text-decoration: line-through; }
+  details.mini { padding: 0; }
+  details.mini > summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; align-items: center; gap: 8px; }
+  details.mini > summary::-webkit-details-marker { display: none; }
+  details.mini > summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .15s; }
+  details.mini[open] > summary::before { transform: rotate(90deg); }
+  details.mini > summary h2 { margin: 0; }
+  details.mini > .chart, details.mini > .legend { margin: 0 18px; }
+  details.mini > .legend { padding-bottom: 14px; }
+  details.mini:not([open]) { align-self: start; }
+  .chart canvas { width: 100%; height: 100%; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .hint { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+  #log { font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 240px; overflow: auto; color: var(--muted); }
+  #log div.warn { color: var(--warn); } #log div.error { color: var(--bad); font-weight: 600; }
+  #log time { color: #98a2b3; margin-right: 8px; }
+  .tip { position: absolute; pointer-events: none; background: #1d2433; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 6px; white-space: nowrap; display: none; z-index: 30; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+  .nethead { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; font-size: 13px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .ghost:disabled { opacity: .4; cursor: default; }
+  .ghost { background: #eef0f3; color: var(--ink); padding: 6px 12px; font-weight: 600; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .netlist { border: 1px solid var(--line); border-radius: 8px; max-height: 340px; overflow: auto; }
+  .net { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .net:last-child { border-bottom: 0; }
+  .net:hover { background: #f8f9fb; }
+  .net.sel { background: #eaf2fd; box-shadow: inset 3px 0 0 var(--accent); }
+  .net .nm { flex: 1; min-width: 0; }
+  .net .nm b { font-weight: 600; }
+  .net .sub { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .net .sig { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; text-align: right; }
+  .net .sig small { display: block; color: var(--muted); font-size: 12px; }
+  .net.out .nm, .net.out .sig { opacity: .55; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 1px; }
+  .tag.saved { background: #e7f5ec; color: var(--ok); }
+  .tag.fritz { background: #eaf2fd; color: var(--accent); }
+  .tag.open { background: #fff4e5; color: var(--warn); }
+  .x { background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 8px; border-radius: 6px; }
+  .x:hover { background: #fdece6; color: var(--bad); }
+  .sect { padding: 6px 12px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: #f8f9fb; border-bottom: 1px solid var(--line); }
+  .note { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
+  #credT { margin-top: 12px; }
+  .connstate { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; background: #eef0f3; color: var(--muted); }
+  .connstate.ok { background: #e7f5ec; color: var(--ok); }
+  .connstate.warn { background: #fff4e0; color: #9a5b00; }
+  .connstate.bad { background: #fdece6; color: var(--bad); }
+  .pwbox { position: relative; display: flex; }
+  .pwbox input { flex: 1; padding-right: 40px; }
+  .pwbox .eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: transparent; padding: 6px 8px; color: var(--muted); line-height: 0; }
+  .pwbox .eye:hover { color: var(--ink); }
+  .pwbox .eye svg { width: 20px; height: 20px; }
+  @media (max-width: 640px) { header, main { padding-left: 16px; padding-right: 16px; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>WLAN Test Bench</h1>
+  <span class="sub" id="boxline">FRITZ!Box 7590 / 7582</span>
+  <nav class="jump" id="jump"></nav>
+  <span class="spacer"></span>
+  <span class="sub" id="elapsed"></span>
+  <span class="pill" id="pill">idle</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Test</h2>
+    <div class="controls">
+      <div id="ctlR" style="display:contents">
+      <div class="field"><span class="lab">Bands</span>
+        <div class="checks"><label class="check"><input type="checkbox" id="b24" checked> 2.4 GHz</label>
+        <label class="check"><input type="checkbox" id="b5" checked> 5 GHz</label></div></div>
+      <div class="field"><label for="txp">Router TX power</label>
+        <select id="txp"><option value="auto">auto (max)</option><option>15</option><option>10</option><option selected>5</option><option>1</option></select></div>
+      </div>
+      <div id="ctlT" style="display:none">
+      <div class="field"><label for="band">Band</label><select id="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="load" checked> Ping load (1200 B, back-to-back)</label>
+      <div class="field" id="pwR"><label for="pw">Box password (optional)</label>
+        <input type="password" id="pw" placeholder="from config.json" autocomplete="off"></div>
+      <button id="connBtn" class="ghost" style="display:none">Connect</button>
+      <button id="btn" class="start">Start</button>
+      <span class="spacer"></span>
+      <div class="field"><label for="runs">Past runs</label>
+        <select id="runs"><option value="">— live —</option></select></div>
+    </div>
+    <div class="connstate" id="connstate" style="display:none"></div>
+    <div class="boxes" id="detected">Detecting boxes…</div>
+    <div id="cfgT" style="display:none">
+      <div class="nethead"><span>Box settings</span><span class="spacer"></span><span id="cfgbox" class="note" style="text-transform:none;letter-spacing:0;font-weight:500"></span></div>
+      <div class="controls">
+        <button class="ghost" id="steerBtn">Band steering</button>
+        <div class="field"><label for="chansel">Channel <span id="chanband"></span></label><select id="chansel"></select></div>
+        <button class="ghost" id="chanApply">Set channel</button>
+        <button class="ghost" id="cfgReset">Reset to original</button>
+      </div>
+      <div class="note" id="cfgstate" style="margin-top:6px"></div>
+    </div>
+    <div id="netT" style="display:none">
+      <div class="nethead"><span id="nettitle">Networks</span><span class="spacer"></span><button class="ghost" id="rescan">Scan again</button></div>
+      <div id="netlist" class="netlist"></div>
+      <div class="controls" id="credT" style="display:none">
+        <div class="field"><label for="cpsk">WLAN key</label><input type="password" id="cpsk" autocomplete="off"></div>
+        <div class="field"><label for="cpw">Box password</label><input type="password" id="cpw" autocomplete="off"></div>
+        <button class="ghost" id="credSave" style="display:none">Save</button>
+        <span class="note" id="credNote">Saved on this tablet after the first successful login.</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="bands"><div class="card empty">Press Start to begin a measurement.</div></div>
+
+  <section class="card"><h2>Log</h2><div id="log"></div></section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CC = ['--c0', '--c1', '--c2', '--c3'].map(css);
+const fmt = (v, d = 0) => v == null || isNaN(v) ? '–' : Number(v).toFixed(d);
+const avg = a => a && a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); };
+function niceStep(x, time) {
+  if (time) { for (const s of [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200]) if (s >= x) return s; return 14400; }
+  const p = 10 ** Math.floor(Math.log10(x)), m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+let T0 = null, MODE = 'router', STEERS = [];   // STEERS: band changes made by the box (band steering)
+const CN = () => MODE === 'tablet' ? 'Tablet' : 'Router', cn = () => CN().toLowerCase();
+
+// ---------------------------------------------------------------- shared zoom/pan view per band
+// P.view = { span: null } → whole run; { span, end, follow } → zoomed; follow = glued to the newest data
+function dataEnd(P) { let m = -Infinity; for (const c of Object.values(P.charts)) for (const sr of c.series) if (sr.pts.length) m = Math.max(m, sr.pts[sr.pts.length - 1][0]); return m; }
+function fullRange(P) { const a = T0 ?? 0, e = dataEnd(P); return [a, Math.max(isFinite(e) ? e : a, a + 60)]; }
+function win(P) {
+  const [A, B] = fullRange(P), v = P.view;
+  if (!v.span || v.span >= B - A) return [A, B];
+  let end = v.follow ? B : Math.min(v.end, B), start = end - v.span;
+  if (start < A) { start = A; end = A + v.span; }
+  return [start, end];
+}
+function setView(P, a, b) {
+  const [A, B] = fullRange(P), span = Math.max(5, b - a);
+  if (!isFinite(span) || span >= (B - A) * 0.999) P.view = { span: null, end: null, follow: true };
+  else {
+    if (a < A) { a = A; b = A + span; } if (b > B) { b = B; a = B - span; }
+    P.view = { span, end: b, follow: b >= B - Math.max(0.5, span * 0.01) };
+  }
+  P.redraw();
+}
+function zoomAt(P, tc, f) { const [a, b] = win(P), ns = (b - a) * f, na = tc - (tc - a) * (ns / (b - a)); setView(P, na, na + ns); }
+function panBy(P, dt) { const [a, b] = win(P); setView(P, a + dt, b + dt); }
+function timeTicks(g, X, t0, t1, y) {
+  const base = T0 ?? t0, ts = niceStep((t1 - t0) / 6, true);
+  for (let t = Math.ceil((t0 - base) / ts - 1e-9) * ts; base + t <= t1 + 1e-9; t += ts) g.fillText(mmss(t), X(base + t), y);
+}
+// wheel / pinch zoom and drag pan on a graph canvas; geo() returns the plot geometry {L, R, w}
+function attachZoom(cv, P, geo) {
+  cv.style.touchAction = 'pan-y';            // vertical swipes still scroll the page
+  const ptr = new Map(); let pinch = null;
+  const rx = e => e.clientX - cv.getBoundingClientRect().left;
+  const tAt = x => { const g = geo(), [a, b] = win(P); return a + (x - g.L) / Math.max(1, g.w - g.L - g.R) * (b - a); };
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(P, tAt(rx(e)), Math.exp(e.deltaY * 0.0015)); }, { passive: false });
+  cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, rx(e)); pinch = null; });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr.has(e.pointerId)) return;
+    const prev = ptr.get(e.pointerId), x = rx(e); ptr.set(e.pointerId, x);
+    if (ptr.size === 1) { const g = geo(), [a, b] = win(P); panBy(P, -(x - prev) * (b - a) / Math.max(1, g.w - g.L - g.R)); }
+    else if (ptr.size === 2) {
+      const xs = [...ptr.values()], d = Math.abs(xs[0] - xs[1]);
+      if (pinch && d > 12 && pinch > 12) zoomAt(P, tAt((xs[0] + xs[1]) / 2), pinch / d);
+      pinch = d;
+    }
+  });
+  const up = e => { ptr.delete(e.pointerId); pinch = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('dblclick', () => setView(P, -Infinity, Infinity));
+}
+
+// ---------------------------------------------------------------- charts
+class Chart {
+  constructor(cv, lg, opt) {
+    this.cv = cv; this.lg = lg; this.opt = opt; this.series = opt.series.map(s => ({ ...s, pts: [] }));
+    this.legend();
+    new ResizeObserver(() => this.draw()).observe(cv);
+    cv.addEventListener('mousemove', e => this.hover(e));
+    cv.addEventListener('mouseleave', () => { $('tip').style.display = 'none'; this.hx = null; this.draw(); });
+  }
+  legend() { this.lg.innerHTML = this.series.filter(s => !s.hidden).map(s =>
+    `<span><i style="background:${s.dash ? `repeating-linear-gradient(90deg,${s.color} 0 4px,transparent 4px 7px)` : s.color}"></i>${s.name}</span>`).join(''); }
+  add(i, t, v) { if (v != null && !isNaN(v)) this.series[i].pts.push([t, v]); }
+  sched() { this.onSched?.(); if (!this.q) { this.q = 1; requestAnimationFrame(() => { this.q = 0; this.draw(); }); } }
+  layout() {
+    const r = this.cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    this.cv.width = r.width * dpr; this.cv.height = r.height * dpr;
+    const [t0, t1] = win(this.P); this.win = [t0, t1];
+    const axes = [0, 1].map(ax => this.scale(ax));
+    return { w: r.width, h: r.height, dpr, t0, t1, axes, L: 44, R: this.opt.y2 ? 44 : 12, T: 8, B: 22 };
+  }
+  scale(ax, ticks = 4) {
+    {
+      const o = ax ? this.opt.y2 : this.opt.y; if (!o) return null;
+      const [wa, wb] = this.win || [-Infinity, Infinity];
+      const vs = this.series.filter(s => (s.axis || 0) === ax && !s.hidden && !s.noscale).flatMap(s => s.pts.filter(p => p[0] >= wa && p[0] <= wb).map(p => p[1]));
+      let lo = o.min ?? (vs.length ? Math.min(...vs) : 0), hi = o.max ?? (vs.length ? Math.max(...vs) : 1);
+      if (o.min == null && o.softMin != null) lo = Math.min(lo, o.softMin);
+      if (o.max == null && o.softMax != null) hi = Math.max(hi, o.softMax);
+      if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+      const step = niceStep((hi - lo) / ticks); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+      return { lo, hi, step, unit: o.unit };
+    }
+  }
+  draw() {
+    const g = this.cv.getContext('2d'), Ly = this.Ly = this.layout();
+    const { w, h, dpr, t0, t1, axes, L, R, T, B } = Ly;
+    if (w < 10) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const X = t => L + (t - t0) / (t1 - t0) * (w - L - R);
+    const Y = (v, ax) => { const a = axes[ax]; return T + (1 - (v - a.lo) / (a.hi - a.lo)) * (h - T - B); };
+    g.font = '11px system-ui, sans-serif'; g.lineWidth = 1;
+    const a0 = axes[0];
+    for (let v = a0.lo; v <= a0.hi + 1e-9; v += a0.step) {
+      const y = Math.round(Y(v, 0)) + .5; g.strokeStyle = css('--grid'); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
+      g.fillStyle = css('--muted'); g.textAlign = 'right'; g.fillText(+v.toFixed(2) + '', L - 6, y + 4);
+    }
+    if (axes[1]) { const a = axes[1]; g.textAlign = 'left';
+      for (let v = a.lo; v <= a.hi + 1e-9; v += a.step) g.fillText(+v.toFixed(2) + '', w - R + 6, Y(v, 1) + 4); }
+    g.textAlign = 'left'; g.fillText(a0.unit || '', L + 4, T + 10);
+    if (axes[1]) { g.textAlign = 'right'; g.fillText(axes[1].unit || '', w - R - 4, T + 10); }
+    g.textAlign = 'center'; timeTicks(g, X, t0, t1, h - 6);
+    g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(L, h - B + .5); g.lineTo(w - R, h - B + .5); g.stroke();
+    g.save(); g.beginPath(); g.rect(L, T - 2, w - L - R, h - T - B + 2); g.clip();
+    for (const s of this.series) {
+      if (s.hidden || !s.pts.length) continue;
+      const ax = s.axis || 0; g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.width || 2;
+      if (s.bars) { const bw = Math.max(2, (w - L - R) / 300); g.globalAlpha = .55;
+        for (const [t, v] of s.pts) if (v > 0) g.fillRect(X(t) - bw / 2, Y(v, ax), bw, Y(axes[ax].lo, ax) - Y(v, ax));
+        g.globalAlpha = 1; continue; }
+      g.setLineDash(s.dash ? [4, 3] : []);
+      g.beginPath(); s.pts.forEach(([t, v], i) => i ? g.lineTo(X(t), Y(v, ax)) : g.moveTo(X(t), Y(v, ax))); g.stroke();
+      g.setLineDash([]);
+      if (s.dots) for (const [t, v] of s.pts) { g.beginPath(); g.arc(X(t), Y(v, ax), 3, 0, 7); g.fill(); }
+    }
+    g.restore();
+    if (this.hx != null) { g.strokeStyle = '#98a2b3'; g.lineWidth = 1; g.beginPath(); g.moveTo(this.hx + .5, T); g.lineTo(this.hx + .5, h - B); g.stroke(); }
+  }
+  hover(e) {
+    if (!this.Ly) return; const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left;
+    const { t0, t1, L, R, w } = this.Ly; if (x < L || x > w - R) return;
+    const t = t0 + (x - L) / (w - L - R) * (t1 - t0);
+    const rows = this.series.filter(s => !s.hidden && s.pts.length).map(s => {
+      let best = s.pts[0]; for (const p of s.pts) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+      return `<span style="color:${s.color}">■</span> ${s.name}: <b>${fmt(best[1], s.dec ?? 0)}</b>`;
+    });
+    if (!rows.length) return;
+    this.hx = x; this.draw();
+    const tip = $('tip'); tip.innerHTML = `<div style="opacity:.7">${mmss(t - (T0 ?? t0))}</div>` + rows.join('<br>');
+    tip.style.display = 'block'; tip.style.left = Math.min(e.pageX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.pageY + 14 + 'px';
+  }
+}
+
+// ---------------------------------------------------------------- overview: all data in one graph
+const legendItem = s => `<span><i style="background:${s.dash ? `repeating-linear-gradient(90deg,${s.color} 0 4px,transparent 4px 7px)` : s.color}"></i>${s.name}</span>`;
+class Overview {
+  // one plot, every series overlaid, one Y axis per unit (dBm / dB, ms on the left; Mbit/s, % on the right)
+  constructor(cv, lg, items) {
+    this.cv = cv; this.lg = lg; this.items = items; this.off = new Set();
+    new Set(items.map(it => it.chart)).forEach(c => c.onSched = () => this.sched());
+    new ResizeObserver(() => this.draw()).observe(cv);
+    cv.addEventListener('mousemove', e => this.hover(e));
+    cv.addEventListener('mouseleave', () => { $('tip').style.display = 'none'; this.hx = null; this.draw(); });
+    this.legend();
+  }
+  unit(it) { const s = it.chart.series[it.i], u = (s.axis ? it.chart.opt.y2 : it.chart.opt.y).unit; return u === 'loss %' ? '%' : u; }
+  src(it) { return it.chart.series[it.i]; }
+  name(it) { return it.label || this.src(it).name; }
+  live() { return this.items.filter(it => !this.src(it).hidden); }
+  legend() {
+    const groups = {};
+    this.live().forEach(it => (groups[this.unit(it)] ||= []).push(it));
+    this.lg.innerHTML = Object.entries(groups).map(([u, its]) => `<span class="lane"><b>${u}</b>${its.map(it => {
+      const k = this.items.indexOf(it), c = it.color;
+      return `<span class="tog ${this.off.has(k) ? 'off' : ''}" data-k="${k}"><i style="background:${it.dash ? `repeating-linear-gradient(90deg,${c} 0 4px,transparent 4px 7px)` : c}"></i>${this.name(it)}</span>`;
+    }).join('')}</span>`).join('');
+    this.lg.querySelectorAll('.tog').forEach(el => el.onclick = () => {
+      const k = +el.dataset.k; this.off.has(k) ? this.off.delete(k) : this.off.add(k); this.legend(); this.draw();
+    });
+  }
+  sched() { this.P?.nav?.sched(); this.P?.updZoom?.(); if (!this.q) { this.q = 1; requestAnimationFrame(() => { this.q = 0; this.legend(); this.draw(); }); } }
+  scales(shown, wa = -Infinity, wb = Infinity) {
+    const O = { 'dBm': { softMax: -20, softMin: -70 }, 'dB above noise': { min: 0, softMax: 50 }, 'dB': { min: 0, softMax: 50 },
+                'Mbit/s': { min: 0, softMax: 100 }, 'ms': { min: 0, softMax: 5 }, '%': { min: 0, softMax: 10 } };
+    const units = [...new Set(shown.map(it => this.unit(it)))];
+    const order = ['dBm', 'dB above noise', 'dB', 'ms', 'Mbit/s', '%'];
+    units.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+    const right = new Set(['Mbit/s', '%']);
+    let nl = 0, nr = 0;
+    return units.map(u => {
+      const o = O[u] || {}, vs = shown.filter(it => this.unit(it) === u && !it.noscale).flatMap(it => this.src(it).pts.filter(p => p[0] >= wa && p[0] <= wb).map(p => p[1]));
+      let lo = o.min ?? (vs.length ? Math.min(...vs) : 0), hi = o.max ?? (vs.length ? Math.max(...vs) : 1);
+      if (o.min == null && o.softMin != null) lo = Math.min(lo, o.softMin);
+      if (o.max == null && o.softMax != null) hi = Math.max(hi, o.softMax);
+      if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+      const step = niceStep((hi - lo) / 5); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+      const side = right.has(u) ? 'right' : 'left';
+      return { u, lo, hi, step, side, slot: side === 'right' ? nr++ : nl++ };
+    });
+  }
+  draw() {
+    const r = this.cv.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = r.width, h = r.height;
+    if (w < 10) return;
+    this.cv.width = w * dpr; this.cv.height = h * dpr;
+    const g = this.cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const shown = this.live().filter(it => !this.off.has(this.items.indexOf(it)) && this.src(it).pts.length);
+    const [t0, t1] = win(this.P), ax = this.scales(shown, t0, t1), AW = 48;
+    const nl = ax.filter(a => a.side === 'left').length, nr = ax.filter(a => a.side === 'right').length;
+    const L = Math.max(1, nl) * AW, R = Math.max(1, nr) * AW, T = 24, B = 22;
+    const X = t => L + (t - t0) / (t1 - t0) * (w - L - R);
+    const byU = Object.fromEntries(ax.map(a => [a.u, a]));
+    const Y = (v, u) => { const a = byU[u]; return T + (1 - (v - a.lo) / (a.hi - a.lo)) * (h - T - B); };
+    this.geo = { t0, t1, L, R, w };
+    g.font = '11px system-ui, sans-serif'; g.lineWidth = 1;
+    // horizontal grid from the first axis
+    if (ax[0]) for (let v = ax[0].lo; v <= ax[0].hi + 1e-9; v += ax[0].step) {
+      const y = Math.round(Y(v, ax[0].u)) + .5; g.strokeStyle = css('--grid'); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
+    }
+    // the axes
+    for (const a of ax) {
+      const x = a.side === 'left' ? L - a.slot * AW : w - R + a.slot * AW;
+      g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(x + .5, T); g.lineTo(x + .5, h - B); g.stroke();
+      g.fillStyle = css('--muted'); g.textAlign = a.side === 'left' ? 'right' : 'left';
+      const tx = a.side === 'left' ? x - 5 : x + 5;
+      for (let v = a.lo; v <= a.hi + 1e-9; v += a.step) {
+        const y = Y(v, a.u); g.beginPath(); g.moveTo(x, y); g.lineTo(a.side === 'left' ? x - 3 : x + 3, y); g.stroke();
+        g.fillText(+v.toFixed(1) + '', tx, y + 4);
+      }
+      g.fillStyle = css('--ink'); g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center';
+      g.fillText(a.u === 'dB above noise' ? 'dB' : a.u, a.side === 'left' ? x - AW / 2 : x + AW / 2, 12);
+      g.font = '11px system-ui, sans-serif';
+    }
+    // series
+    g.save(); g.beginPath(); g.rect(L, T - 2, w - L - R, h - T - B + 2); g.clip();
+    for (const it of shown) {
+      const sr = this.src(it), u = this.unit(it), c = it.color;
+      g.strokeStyle = c; g.fillStyle = c; g.lineWidth = it.width || 1.8;
+      if (it.bars) { const bw = Math.max(2, (w - L - R) / 300); g.globalAlpha = .45;
+        for (const [t, v] of sr.pts) if (v > 0) g.fillRect(X(t) - bw / 2, Y(v, u), bw, Y(byU[u].lo, u) - Y(v, u));
+        g.globalAlpha = 1; continue; }
+      g.setLineDash(it.dash ? [4, 3] : []);
+      g.beginPath(); sr.pts.forEach(([t, v], j) => j ? g.lineTo(X(t), Y(v, u)) : g.moveTo(X(t), Y(v, u))); g.stroke();
+      g.setLineDash([]);
+      if (it.dots) for (const [t, v] of sr.pts) { g.beginPath(); g.arc(X(t), Y(v, u), 3, 0, 7); g.fill(); }
+    }
+    g.restore();
+    // band steering markers
+    g.save(); g.setLineDash([3, 3]); g.strokeStyle = '#7048e8'; g.fillStyle = '#7048e8'; g.lineWidth = 1.2; g.font = '600 10px system-ui, sans-serif'; g.textAlign = 'center';
+    for (const st of STEERS) { if (st.t < t0 || st.t > t1) continue; const x = Math.round(X(st.t)) + .5;
+      g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); g.fillText(`→ ${st.to} GHz`, x, T - 4); }
+    g.restore();
+    g.fillStyle = css('--muted'); g.textAlign = 'center'; timeTicks(g, X, t0, t1, h - 6);
+    g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(L, h - B + .5); g.lineTo(w - R, h - B + .5); g.stroke();
+    if (this.hx != null) { g.strokeStyle = '#98a2b3'; g.beginPath(); g.moveTo(this.hx + .5, T); g.lineTo(this.hx + .5, h - B); g.stroke(); }
+  }
+  hover(e) {
+    if (!this.geo) return;
+    const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, { t0, t1, L, R, w } = this.geo;
+    if (x < L || x > w - R) return;
+    const t = t0 + (x - L) / (w - L - R) * (t1 - t0);
+    const shown = this.live().filter(it => !this.off.has(this.items.indexOf(it)) && this.src(it).pts.length);
+    if (!shown.length) return;
+    const near = sr => { let b = sr.pts[0]; for (const p of sr.pts) if (Math.abs(p[0] - t) < Math.abs(b[0] - t)) b = p; return b; };
+    const rows = shown.map(it => `<span style="color:${it.color}">■</span> ${this.name(it)}: <b>${fmt(near(this.src(it))[1], this.src(it).dec ?? 0)}</b> ${this.unit(it) === 'dB above noise' ? 'dB' : this.unit(it)}`);
+    this.hx = x; this.draw();
+    const tip = $('tip'); tip.innerHTML = `<div style="opacity:.7">${mmss(t - (T0 ?? t0))}</div>` + rows.join('<br>');
+    tip.style.display = 'block'; tip.style.left = Math.min(e.pageX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(e.pageY + 14, scrollY + innerHeight - tip.offsetHeight - 8) + 'px';
+  }
+}
+
+// ---------------------------------------------------------------- navigator: whole acquisition + zoom window
+class Navigator {
+  constructor(cv, P, ov) {
+    this.cv = cv; this.P = P; this.ov = ov; this.brush = null;
+    new ResizeObserver(() => this.draw()).observe(cv);
+    cv.style.touchAction = 'none';
+    const rx = e => e.clientX - cv.getBoundingClientRect().left;
+    let mode = null, off = 0;
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId);
+      const x = rx(e), [a, b] = win(P), zoomed = !!P.view.span;
+      if (zoomed && x >= this.X(a) - 6 && x <= this.X(b) + 6) { mode = 'move'; off = this.T(x) - a; }
+      else { mode = 'brush'; this.brush = [x, x]; }
+      this.draw();
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!mode) return; const x = rx(e);
+      if (mode === 'move') { const [a, b] = win(P); const na = this.T(x) - off; setView(P, na, na + (b - a)); }
+      else { this.brush[1] = x; this.draw(); }
+    });
+    const up = () => {
+      if (mode === 'brush' && this.brush) {
+        const [x0, x1] = this.brush, [a, b] = win(P);
+        if (Math.abs(x1 - x0) > 6) setView(P, this.T(Math.min(x0, x1)), this.T(Math.max(x0, x1)));
+        else if (P.view.span) { const t = this.T(x0), sp = b - a; setView(P, t - sp / 2, t + sp / 2); }
+      }
+      mode = null; this.brush = null; this.draw();
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(P, this.T(rx(e)), Math.exp(e.deltaY * 0.0015)); }, { passive: false });
+  }
+  geo() { const r = this.cv.getBoundingClientRect(); return { w: r.width, h: r.height, L: this.ov.geo?.L ?? 48, R: this.ov.geo?.R ?? 40 }; }
+  X(t) { const { w, L, R } = this.geo(), [A, B] = fullRange(this.P); return L + (t - A) / (B - A) * (w - L - R); }
+  T(x) { const { w, L, R } = this.geo(), [A, B] = fullRange(this.P); return A + (x - L) / Math.max(1, w - L - R) * (B - A); }
+  sched() { if (!this.q) { this.q = 1; requestAnimationFrame(() => { this.q = 0; this.draw(); }); } }
+  draw() {
+    const { w, h, L, R } = this.geo(), dpr = devicePixelRatio || 1;
+    if (w < 10) return;
+    this.cv.width = w * dpr; this.cv.height = h * dpr;
+    const g = this.cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const [A, B] = fullRange(this.P), T = 2, Bt = 14, ph = h - T - Bt;
+    g.fillStyle = '#f8f9fb'; g.fillRect(L, T, w - L - R, ph);
+    // every visible overview series, each scaled to its own range
+    g.save(); g.beginPath(); g.rect(L, T, w - L - R, ph); g.clip();
+    for (const it of this.ov.live()) {
+      if (this.ov.off.has(this.ov.items.indexOf(it)) || it.bars) continue;
+      const pts = this.ov.src(it).pts; if (pts.length < 2) continue;
+      let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+      if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+      g.strokeStyle = it.color; g.globalAlpha = .55; g.lineWidth = 1; g.beginPath();
+      pts.forEach(([t, v], j) => { const x = this.X(t), y = T + 2 + (1 - (v - lo) / (hi - lo)) * (ph - 4); j ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke(); g.globalAlpha = 1;
+    }
+    g.restore();
+    // zoom window
+    const [a, b] = win(this.P), xa = this.X(a), xb = this.X(b);
+    g.fillStyle = 'rgba(29,36,51,.10)'; g.fillRect(L, T, xa - L, ph); g.fillRect(xb, T, w - R - xb, ph);
+    g.strokeStyle = css('--accent'); g.lineWidth = 1.5; g.strokeRect(xa + .75, T + .75, Math.max(2, xb - xa - 1.5), ph - 1.5);
+    if (this.brush) { const [x0, x1] = this.brush; g.fillStyle = 'rgba(11,99,206,.18)'; g.fillRect(Math.min(x0, x1), T, Math.abs(x1 - x0), ph); }
+    g.fillStyle = css('--muted'); g.font = '10px system-ui, sans-serif'; g.textAlign = 'center';
+    timeTicks(g, t => this.X(t), A, B, h - 2);
+  }
+}
+
+// ---------------------------------------------------------------- band panels
+const BANDINFO = { '2.4': { title: '2.4 GHz', color: 'var(--b24)', client: 'wlan-fritz (radio1)' }, '5': { title: '5 GHz', color: 'var(--b5)', client: 'wlan-fritz5 (radio0)' } };
+const panels = {};
+function panel(band) {
+  if (panels[band]) return panels[band];
+  const host = $('bands'); if (host.querySelector('.empty')) host.innerHTML = '';
+  const id = 'band' + band.replace('.', ''), B = BANDINFO[band];
+  const sec = document.createElement('section'); sec.className = 'band'; sec.id = id; sec.style.setProperty('--bc', B.color);
+  const k = n => `${id}_${n}`;
+  sec.innerHTML = `
+    <div class="bandhead"><h2>${B.title}</h2><span id="${k('sub')}">${MODE === 'tablet' ? 'tablet wlan0 (1×1)' + (state.run?.steering ? ' · band steering on – the box decides the band' : '') : 'router client ' + B.client}</span></div>
+    <div class="kpis">
+      <div class="kpi" id="${k('kl')}"><div class="l">${CN()} sees box</div><div class="v" id="${k('sig')}">–</div><div class="s" id="${k('sigc')}">&nbsp;</div></div>
+      <div class="kpi"><div class="l">Box → ${cn()}</div><div class="v" id="${k('rx')}">–</div><div class="s" id="${k('rxm')}">&nbsp;</div></div>
+      <div class="kpi"><div class="l">${CN()} → box</div><div class="v" id="${k('tx')}">–</div><div class="s" id="${k('txm')}">&nbsp;</div></div>
+      <div class="kpi"><div class="l">Ping loss</div><div class="v" id="${k('loss')}">–</div><div class="s" id="${k('lossc')}">&nbsp;</div></div>
+      <div class="kpi"><div class="l">Round trip</div><div class="v" id="${k('rtt')}">–</div><div class="s" id="${k('rttm')}">&nbsp;</div></div>
+      <div class="kpi"><div class="l">Channel</div><div class="v" id="${k('ch')}">–</div><div class="s" id="${k('chs')}">&nbsp;</div></div>
+    </div>
+    <div class="card"><h2>Box receive per chain</h2><p class="hint" id="${k('hint')}">From the box's support data, one snapshot every ~30–40 s.</p>
+      <div class="chains" id="${k('chains')}"></div><div class="verdict" id="${k('verdict')}">No data yet.</div></div>
+    <div class="card"><div class="ovhead"><h2>Overview · all data</h2><span class="spacer"></span>
+      <span class="zstate" id="${k('zstate')}">whole run</span>
+      <button class="ghost zb" id="${k('zin')}" title="Zoom in">+</button><button class="ghost zb" id="${k('zout')}" title="Zoom out">−</button><button class="ghost zb" id="${k('zfull')}">Full</button></div>
+      <p class="hint">One axis per unit. Pinch or scroll to zoom, drag to move, double-tap for the whole run. Tap a legend entry to hide or show it.</p>
+      <div class="chart overview"><canvas id="${k('c_all')}"></canvas></div>
+      <div class="navwrap"><canvas id="${k('c_nav')}"></canvas></div>
+      <div class="legend overview-legend" id="${k('l_all')}"></div></div>
+    <div class="grid2">
+      <details class="card mini"><summary><h2>Box receive per chain</h2></summary><div class="chart"><canvas id="${k('c_chain')}"></canvas></div><div class="legend" id="${k('l_chain')}"></div></details>
+      <details class="card mini"><summary><h2>${CN()} receive signal</h2></summary><div class="chart"><canvas id="${k('c_sig')}"></canvas></div><div class="legend" id="${k('l_sig')}"></div></details>
+      <details class="card mini"><summary><h2>Link rate</h2></summary><div class="chart"><canvas id="${k('c_rate')}"></canvas></div><div class="legend" id="${k('l_rate')}"></div></details>
+      <details class="card mini"><summary><h2>Ping round trip &amp; loss</h2></summary><div class="chart"><canvas id="${k('c_ping')}"></canvas></div><div class="legend" id="${k('l_ping')}"></div></details>
+      <details class="card mini"><summary><h2>Retries &amp; failures</h2></summary><div class="chart"><canvas id="${k('c_retry')}"></canvas></div><div class="legend" id="${k('l_retry')}"></div></details>
+    </div>`;
+  const order = ['2.4', '5']; const after = order.slice(order.indexOf(band) + 1).map(b => panels[b]?.sec).find(Boolean);
+  host.insertBefore(sec, after || null);
+  const el = n => $(k(n)), mk = (n, opt) => new Chart(el('c_' + n), el('l_' + n), opt);
+  const rateMax = band === '5' ? 400 : 150;
+  const P = panels[band] = { band, sec, el, chainAgg: [], unit: 'dB', sent: 0, recv: 0, lastBox: null, connected: null,
+    charts: {
+      chain: mk('chain', { y: { unit: 'dB' }, series: CC.map((c, i) => ({ name: 'Chain ' + i, color: c, dots: true })) }),
+      sig: mk('sig', { y: { unit: 'dBm', softMax: -20, softMin: -60 }, series: [
+        { name: 'Combined', color: css('--c4'), width: 2.5 }, { name: `${CN()} ant. 1`, color: CC[0], width: 1.5, dash: true }, { name: `${CN()} ant. 2`, color: CC[1], width: 1.5, dash: true }] }),
+      rate: mk('rate', { y: { unit: 'Mbit/s', min: 0, softMax: rateMax }, series: [
+        { name: `Box → ${cn()}`, color: CC[2], dec: 1 }, { name: `${CN()} → box`, color: CC[0], dec: 1 }] }),
+      ping: mk('ping', { y: { unit: 'ms', min: 0, softMax: 5 }, y2: { unit: 'loss %', min: 0, max: 100 }, series: [
+        { name: 'RTT avg', color: CC[0], dec: 2 }, { name: 'RTT max (may exceed chart)', color: CC[3], width: 1, dash: true, dec: 1, noscale: true }, { name: 'Loss %', color: css('--bad'), axis: 1, bars: true, dec: 1 }] }),
+      retry: mk('retry', { y: { unit: '%', min: 0, softMax: 10 }, series: [
+        { name: `${CN()} TX retries`, color: CC[1], dec: 1 }, { name: `${CN()} TX failed`, color: css('--bad'), dec: 2 }, { name: 'Box TX failed', color: CC[3], dots: true, dec: 2 }] }),
+    } };
+  if (MODE === 'tablet') { P.charts.sig.series[1].hidden = P.charts.sig.series[2].hidden = true; P.charts.sig.legend(); }
+  else if (band === '5') { P.charts.sig.series[2].hidden = true; P.charts.sig.series[1].name = 'Router antenna (1×1)'; P.charts.sig.legend(); }   // AR750S 5 GHz radio is 1×1
+  const C = P.charts;
+  P.overview = new Overview(el('c_all'), el('l_all'), [
+    ...[0, 1, 2, 3].map(i => ({ chart: C.chain, i, color: CC[i], dots: true })),
+    { chart: C.sig, i: 0, color: '#343a40', label: `${CN()} signal`, width: 2.2 },
+    { chart: C.sig, i: 1, color: '#868e96', dash: true, width: 1.2 }, { chart: C.sig, i: 2, color: '#adb5bd', dash: true, width: 1.2 },
+    { chart: C.rate, i: 0, color: '#0ca678' }, { chart: C.rate, i: 1, color: '#15aabf' },
+    { chart: C.ping, i: 0, color: '#a61e4d', label: 'RTT avg' }, { chart: C.ping, i: 1, color: '#e64980', label: 'RTT max', dash: true, width: 1, noscale: true },
+    { chart: C.ping, i: 2, color: '#c4320a', label: 'Ping loss', bars: true },
+    { chart: C.retry, i: 0, color: '#f59f00' }, { chart: C.retry, i: 1, color: '#862e9c' }, { chart: C.retry, i: 2, color: '#5c940d', dots: true },
+  ]);
+  // shared zoom/pan for the overview and the single graphs
+  P.view = { span: null, end: null, follow: true };
+  P.overview.P = P;
+  P.nav = new Navigator(el('c_nav'), P, P.overview);
+  P.redraw = () => { Object.values(C).forEach(c => c.sched()); P.overview.sched(); };
+  Object.values(C).forEach(c => { c.P = P; attachZoom(c.cv, P, () => c.Ly || { L: 44, R: 12, w: c.cv.getBoundingClientRect().width }); });
+  attachZoom(P.overview.cv, P, () => P.overview.geo || { L: 48, R: 40, w: P.overview.cv.getBoundingClientRect().width });
+  P.updZoom = () => {
+    const v = P.view, z = el('zstate'); if (!z) return;
+    if (!v.span) { z.textContent = 'whole run'; z.className = 'zstate'; return; }
+    const [a, b] = win(P), base = T0 ?? a;
+    z.textContent = v.follow ? `zoomed ${mmss(b - a)} · following live` : `zoomed ${mmss(a - base)}–${mmss(b - base)} · held`;
+    z.className = 'zstate ' + (v.follow ? 'live' : 'held');
+  };
+  const zc = () => { const [a, b] = win(P); return !P.view.span || P.view.follow ? b : (a + b) / 2; };   // live view: zoom at the newest data so it keeps following
+  el('zin').onclick = () => zoomAt(P, zc(), 0.5);
+  el('zout').onclick = () => zoomAt(P, zc(), 2);
+  el('zfull').onclick = () => setView(P, -Infinity, Infinity);
+  $('jump').innerHTML = order.filter(b => panels[b]).map(b => `<a href="#band${b.replace('.', '')}" style="color:${BANDINFO[b].color}">${BANDINFO[b].title}</a>`).join('');
+  applyBandView();
+  return P;
+}
+
+function onLink(d) {
+  const P = panel(d.band), e = P.el, C = P.charts, t = d.t;
+  if (!d.connected) { e('sig').textContent = 'no link'; e('kl').classList.add('lost'); C.ping.add(2, t, 100); C.ping.sched(); return; }
+  e('kl').classList.remove('lost');
+  C.sig.add(0, t, d.signal); const nAnt = MODE === 'tablet' ? 0 : d.band === '5' ? 1 : 2; (d.sig_chains || []).forEach((v, i) => i < nAnt && C.sig.add(i + 1, t, v));
+  C.rate.add(0, t, d.rx_rate); C.rate.add(1, t, d.tx_rate);
+  C.ping.add(0, t, d.rtt_avg); C.ping.add(1, t, d.rtt_max); C.ping.add(2, t, d.loss);
+  C.retry.add(0, t, d.retry_pct); C.retry.add(1, t, d.fail_pct);
+  Object.values(C).forEach(c => c.sched());
+  const mcs = (m, n, bw) => m == null ? 'legacy rate' : `MCS ${m}${n ? ' · ' + n + ' stream' + (n > 1 ? 's' : '') : ''}${bw ? ' · ' + bw + ' MHz' : ''}`;
+  e('sig').innerHTML = `${d.signal}<small>dBm</small>`; e('sigc').textContent = MODE === 'tablet' ? 'tablet is 1×1' : d.band === '5' ? 'router 5 GHz radio is 1×1' : 'antennas ' + (d.sig_chains || []).join(' / ') + ' dBm';
+  e('rx').innerHTML = `${fmt(d.rx_rate, 0)}<small>Mbit/s</small>`; e('rxm').textContent = mcs(d.rx_mcs, d.rx_nss, d.rx_bw);
+  e('tx').innerHTML = `${fmt(d.tx_rate, 0)}<small>Mbit/s</small>`; e('txm').textContent = mcs(d.tx_mcs, d.tx_nss, d.tx_bw);
+  if (d.ping_sent) { P.sent += d.ping_sent; P.recv += d.ping_recv;
+    e('loss').innerHTML = `${fmt(d.loss, 1)}<small>%</small>`; e('lossc').textContent = `run: ${fmt(100 * (1 - P.recv / P.sent), 2)} % of ${P.sent.toLocaleString()} pings`; }
+  if (d.rtt_avg != null) { e('rtt').innerHTML = `${fmt(d.rtt_avg, 2)}<small>ms</small>`; e('rttm').textContent = `max ${fmt(d.rtt_max, 1)} ms`; }
+  if (d.channel) { e('ch').innerHTML = `${d.channel}<small>${d.freq} MHz</small>`;
+    e('chs').textContent = P.lastBox?.temp != null ? `box radio ${P.lastBox.temp} °C` : (d.beacon_loss != null ? `beacon loss ${d.beacon_loss}` : ''); }
+}
+function onBox(d) {
+  // QCA boxes (7590) report chains in dB above the noise floor: convert to dBm (noise floor + value)
+  // so the chains share the dBm axis with the client signal – differences between chains stay the same
+  if (d.unit === 'dB above noise' && d.noise?.length === 1 && d.noise[0] != null) {
+    const nf = d.noise[0];
+    d = { ...d, raw: d.chains, chains: d.chains.map(v => v == null ? null : nf + v), unit: 'dBm', approx: true, nf };
+  }
+  const P = panel(d.band || '2.4'), e = P.el, C = P.charts;
+  P.letters = d.model === '7582';      // Broadcom names its antennas A/B/C, QCA uses chain 0–3
+  P.lastBox = d; P.unit = d.unit === 'dBm' ? 'dBm' : 'dB';
+  const n = d.chains.length, lbl = i => P.letters ? 'Chain ' + 'ABCD'[i] : 'Chain ' + i;
+  C.chain.opt.y.unit = P.unit === 'dBm' ? 'dBm' : 'dB above noise';
+  C.chain.series.forEach((s, i) => { s.hidden = i >= n; s.name = lbl(i); }); C.chain.legend();
+  d.chains.forEach((v, i) => { C.chain.add(i, d.t, v); (P.chainAgg[i] ||= []); if (v != null) P.chainAgg[i].push(v); });
+  C.chain.sched(); C.retry.add(2, d.t, d.fail_pct); C.retry.sched();
+  e('hint').textContent = (d.approx
+    ? `FRITZ!Box ${d.model}: per-chain RSSI of the last frame, shown as ≈ dBm = noise floor (${d.nf} dBm) + value above noise`
+    : P.unit === 'dBm' ? `FRITZ!Box ${d.model}: per-antenna RSSI of the ${cn()}'s frames (dBm, average)`
+    : `FRITZ!Box ${d.model}: per-chain RSSI of the last frame, in dB above the noise floor`) + ` · snapshot every ~${fmt(d.fetch_s)} s`;
+  if (d.temp != null) e('chs').textContent = `box radio ${d.temp} °C`;
+  if (d.note) addLog({ t: d.t, msg: d.note, level: 'warn' });
+  renderChains(P, d);
+}
+function renderChains(P, d) {
+  const e = P.el, means = P.chainAgg.slice(0, d.chains.length).map(avg), valid = means.filter(v => v != null);
+  const best = valid.length ? Math.max(...valid) : null, dbm = P.unit === 'dBm', u = dbm ? 'dBm' : 'dB';
+  const lo = dbm ? -95 : 0, hi = dbm ? -20 : 60;
+  e('chains').innerHTML = d.chains.map((v, i) => {
+    const m = means[i], gap = best != null && m != null ? best - m : null, weak = gap != null && gap >= 15;
+    const pct = v == null ? 0 : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+    const nf = d.noise && d.noise.length > 1 && d.noise[i] != null ? ` · noise ${d.noise[i]} dBm` : '';
+    return `<div class="chain ${weak ? 'weak' : ''}"><div class="name"><i style="background:${CC[i]}"></i>${P.letters ? 'Chain ' + 'ABCD'[i] : 'Chain ' + i}</div>
+      <div class="val">${v == null ? '–' : fmt(v)}<small>${u}</small></div>
+      <div class="bar"><span style="width:${pct}%;background:${CC[i]}"></span></div>
+      <div class="meta">avg ${fmt(m, 1)} ${u}${gap != null ? ` · ${gap < 0.5 ? 'best' : '−' + fmt(gap, 0) + ' dB'}` : ''}${nf}</div></div>`;
+  }).join('') || '<div class="empty">No per-chain data for this client in the support data.</div>';
+  const V = e('verdict'), snaps = Math.max(0, ...P.chainAgg.map(a => (a || []).length));
+  if (valid.length < 2) { V.className = 'verdict'; V.textContent = 'Waiting for more snapshots…'; return; }
+  const weak = means.map((m, i) => [m, i]).filter(([m]) => m != null && best - m >= 15);
+  if (weak.length) { V.className = 'verdict bad';
+    V.textContent = `Weak receive path: ${weak.map(([m, i]) => `${P.letters ? 'chain ' + 'ABCD'[i] : 'chain ' + i} (−${fmt(best - m, 0)} dB)`).join(', ')} compared with the best chain, averaged over ${snaps} snapshot(s).`; }
+  else { V.className = 'verdict good';
+    V.textContent = `All chains within ${fmt(best - Math.min(...valid), 0)} dB of each other (${snaps} snapshot(s)). Differences under ~10 dB are normal.`; }
+}
+
+// ---------------------------------------------------------------- state & events
+let state = { running: false, phase: 'idle', run: null }, viewing = null;
+function resetView() {
+  for (const b in panels) delete panels[b];
+  $('bands').innerHTML = '<div class="card empty">Press Start to begin a measurement.</div>';
+  $('jump').innerHTML = ''; $('log').innerHTML = ''; T0 = null; STEERS = [];
+}
+function handle(ev) {
+  if (ev.type === 'state') { const was = state.running, wasPh = state.phase; state = ev; renderState(); if (MODE === 'tablet' && ((was && !ev.running) || (ev.phase === 'running' && wasPh !== 'running'))) loadNets(false); if (ev.run?.bands) ev.run.bands.forEach(panel); return; }
+  if (ev.type === 'log') return addLog(ev);
+  if (T0 == null) T0 = state.run?.started ?? ev.t;
+  if (ev.type === 'router') return onLink({ ...ev, band: '2.4' });      // runs from before the 5 GHz update
+  if (ev.type === 'link') return onLink(ev);
+  if (ev.type === 'steer') {
+    STEERS.push(ev); Object.values(panels).forEach(P => P.overview.sched());
+    if (MODE === 'tablet' && !viewing) { $('band').value = ev.to; applyBandView(); }
+    return;
+  }
+  if (ev.type === 'box') return onBox(ev);
+  if (ev.type === 'boxerr') return onBoxErr(ev);
+}
+function onBoxErr(d) {
+  const P = panel(d.band), e = P.el, has = (P.chainAgg || []).some(a => a && a.length);
+  const why = `${d.fails} failed attempt(s) in a row – last: ${d.msg} after ${fmt(d.after_s, 0)} s. Next try in ${d.retry_s} s.`;
+  if (!has) { const V = e('verdict'); V.className = 'verdict bad'; V.textContent = 'The box does not deliver support data: ' + why
+    + (d.fails >= 3 ? ' If this persists, stop the run, leave the box alone for a few minutes (or restart it) and turn band steering off.' : ''); }
+  e('hint').textContent = 'Support data: ' + why;
+}
+function addLog(ev) {
+  const d = document.createElement('div'); d.className = ev.level || '';
+  d.innerHTML = `<time>${new Date(ev.t * 1000).toLocaleTimeString()}</time>`; d.append(ev.msg);
+  const L = $('log'), stick = L.scrollTop + L.clientHeight >= L.scrollHeight - 4; L.append(d); if (stick) L.scrollTop = L.scrollHeight;
+}
+function renderState() {
+  const p = $('pill'), b = $('btn');
+  p.textContent = viewing ? 'viewing past run' : state.phase;
+  p.className = 'pill ' + (state.running && !viewing ? (state.phase === 'running' ? 'run' : 'busy') : '');
+  b.textContent = state.running ? 'Stop' : 'Start'; b.className = state.running ? 'stop' : 'start';
+  b.disabled = !!viewing || state.phase === 'stopping';
+  if (MODE === 'tablet') {
+    // Start only on a verified connection to the selected box (Connect)
+    if (!state.running) b.disabled = b.disabled || !(CONN?.connected && CONN.ssid === SEL) || !!CONN?.busy;
+    b.title = !state.running && b.disabled && !viewing ? 'Connect to the selected box first' : '';
+    if (!CONN?.busy) $('connBtn').disabled = !!state.running || !SEL;
+    const bands = state.run?.bands || [], rb = bands[0], multi = bands.length > 1;
+    if (state.running && rb && !multi && $('band').value !== rb) { $('band').value = rb; applyBandView(); }
+    $('band').disabled = !!state.running && !multi;     // band steering run: the selector only switches the view
+  }
+  const r = state.run;
+  if (r?.box && !viewing) $('boxline').textContent = `${r.box.name} · FRITZ!OS ${r.box.version}${r.ssid ? ' · ' + r.ssid : ''}`;
+}
+setInterval(() => {
+  const r = state.run; if (!r || viewing) { $('elapsed').textContent = ''; return; }
+  $('elapsed').textContent = (state.running ? 'running ' : 'last run ') + mmss((r.stopped || Date.now() / 1000) - r.started);
+}, 1000);
+
+let es;
+function connect() {
+  es?.close(); es = new EventSource('/api/events');
+  es.onopen = () => { if (!viewing) resetView(); };
+  es.onmessage = m => { if (!viewing) handle(JSON.parse(m.data)); };
+  es.onerror = () => { $('pill').textContent = 'server offline'; $('pill').className = 'pill busy'; };
+}
+$('btn').onclick = async () => {
+  const b = $('btn'); b.disabled = true;
+  if (state.running) await fetch('/api/stop', { method: 'POST' });
+  else {
+    let body;
+    if (MODE === 'tablet') {
+      if (!SEL) { addLog({ t: Date.now() / 1000, msg: 'Select a network first.', level: 'error' }); b.disabled = false; return; }
+      body = { ssid: SEL, band: $('band').value, load: $('load').checked };
+      if (!NETS.known.some(k => k.ssid === SEL) || CRED.dirty) { body.psk = $('cpsk').value; body.password = $('cpw').value; }
+      try { localStorage.setItem('tb.ssid', SEL); localStorage.setItem('tb.band', $('band').value); } catch (e) {}
+    } else {
+      const bands = [['2.4', 'b24'], ['5', 'b5']].filter(([, id]) => $(id).checked).map(([b]) => b);
+      body = { port: 'wan', bands, txpower: $('txp').value, load: $('load').checked };
+    }
+    if ($('pw').value) body.password = $('pw').value;
+    resetView();
+    const r = await fetch('/api/start', { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    if (!r.ok) addLog({ t: Date.now() / 1000, msg: r.msg, level: 'error' });
+  }
+  b.disabled = false; loadRuns();
+};
+$('runs').onchange = async () => {
+  const id = $('runs').value;
+  if (!id) { viewing = null; connect(); renderState(); return; }
+  viewing = id; resetView(); renderState();
+  const evs = await fetch('/api/run/' + encodeURIComponent(id)).then(r => r.json());
+  const keep = state; state = { running: false, phase: 'viewing', run: { started: evs[0]?.t } };
+  evs.forEach(handle); state = keep; renderState();
+  if (MODE === 'tablet') { const rb = evs.find(e => e.band)?.band; if (rb) { $('band').value = rb; applyBandView(); } }
+  $('boxline').textContent = 'Past run ' + id;
+};
+async function loadRuns() {
+  const ids = await fetch('/api/runs').then(r => r.json()), sel = $('runs'), cur = sel.value;
+  sel.innerHTML = '<option value="">— live —</option>' + ids.map(i => `<option>${i}</option>`).join(''); sel.value = cur;
+}
+async function detect() {
+  const d = await fetch('/api/detect').then(r => r.json()).catch(() => null);
+  if (!d) return;
+  if (MODE === 'tablet' && (d.box?.serial || '') !== (CFG?.box?.serial || '') && !state.running) loadCfg();
+  if (MODE === 'tablet') { $('detected').innerHTML = d.box ? `Box on this WLAN: <b>${d.box.name}</b> · ${d.box.version} · …${d.box.serial.slice(-4)}` : 'No FRITZ!Box reachable on the current WLAN – select a box and press Connect.'; return; }
+  $('detected').innerHTML = Object.entries(d).map(([p, b]) => `<span>${p === 'wan' ? 'WAN port' : 'Middle port'}: ${b ? `<b>${b.name}</b> · ${b.version} · …${b.serial.slice(-4)}` : 'no box'}</span>`).join('<span>·</span>')
+    + '<span>· WLAN tests use the box on the WAN port</span>';
+}
+// tablet: only the selected band's section is shown
+function applyBandView() {
+  if (MODE !== 'tablet') return;
+  const band = $('band').value, host = $('bands');
+  Object.values(panels).forEach(P => P.sec.style.display = P.band === band ? '' : 'none');
+  $('jump').innerHTML = panels[band] ? `<a href="#band${band.replace('.', '')}" style="color:${BANDINFO[band].color}">${BANDINFO[band].title}</a>` : '';
+  let ph = host.querySelector('.bandempty');
+  if (!panels[band] && Object.keys(panels).length) {
+    if (!ph) { ph = document.createElement('div'); ph.className = 'card empty bandempty'; host.append(ph); }
+    ph.textContent = `No ${BANDINFO[band].title} data in this view – press Start to measure ${BANDINFO[band].title}.`;
+  } else if (ph) ph.remove();
+}
+
+// ---------------------------------------------------------------- tablet: networks & saved boxes
+let SEL = null, NETS = { known: [], networks: [] };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function loadNets(scan) {
+  const band = $('band').value;
+  $('nettitle').textContent = `Networks on ${band} GHz` + (scan && !state.running ? ' · scanning…' : state.running ? ' · no scan during a run' : '');
+  try { NETS = await fetch(`/api/networks?band=${band}&scan=${scan && !state.running ? 1 : 0}`).then(r => r.json()); } catch (e) { return; }
+  $('nettitle').textContent = `Networks on ${band} GHz`;
+  renderNets();
+}
+function renderNets() {
+  const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const sig = n => n.signal != null ? `${n.signal} dBm<small>channel ${n.channel}</small>` : '<small>not in range</small>';
+  let h = '';
+  if (NETS.known.length) {
+    h += '<div class="sect">Saved boxes</div>' + NETS.known.map(k => `
+      <div class="net ${k.ssid === SEL ? 'sel' : ''} ${k.inRange ? '' : 'out'}" data-ssid="${esc(k.ssid)}">
+        <div class="nm"><b>${esc(k.ssid)}</b><span class="tag saved">saved</span>
+          <span class="sub">${esc(k.name)} · FRITZ!OS ${esc(k.version)} · serial …${esc((k.serial || '').slice(-4))} · last used ${when(k.lastUsed)}</span></div>
+        <div class="sig">${sig(k)}</div>
+        <button class="x" data-forget="${esc(k.ssid)}" title="Remove saved key, password and box data">×</button></div>`).join('');
+  }
+  h += `<div class="sect">Available networks (${NETS.networks.length})</div>` + (NETS.networks.map(n => {
+    const open = !/PSK|SAE|EAP|WEP/.test(n.flags || ''), fritz = /FRITZ!?Box/i.test(n.ssid);
+    return `<div class="net ${n.ssid === SEL ? 'sel' : ''}" data-ssid="${esc(n.ssid)}">
+      <div class="nm"><b>${esc(n.ssid)}</b>${fritz ? '<span class="tag fritz">FRITZ!Box</span>' : ''}${open ? '<span class="tag open">open</span>' : ''}
+        <span class="sub">${esc(n.bssid)} · ${esc((n.flags || '').replace(/\]\[/g, ' ').replace(/[\[\]]/g, ''))}</span></div>
+      <div class="sig">${sig(n)}</div></div>`;
+  }).join('') || '<div class="empty">No networks seen on this band – scan again.</div>');
+  $('netlist').innerHTML = h;
+  $('netlist').querySelectorAll('.net').forEach(el => el.onclick = e => {
+    if (e.target.dataset.forget) return;
+    SEL = el.dataset.ssid; renderNets();
+  });
+  $('netlist').querySelectorAll('[data-forget]').forEach(el => el.onclick = async () => {
+    if (!confirm(`Remove the saved WLAN key, password and box data for "${el.dataset.forget}"?`)) return;
+    await fetch('/api/forget', { method: 'POST', body: JSON.stringify({ ssid: el.dataset.forget }) });
+    loadNets(false);
+  });
+  const isKnown = NETS.known.some(k => k.ssid === SEL);
+  $('credT').style.display = SEL ? '' : 'none';
+  $('credSave').style.display = isKnown ? '' : 'none';
+  if (SEL !== CRED.ssid || isKnown !== CRED.known) loadCred(isKnown);
+  renderConn();
+}
+
+// ---------------------------------------------------------------- tablet: connect / disconnect the selected box
+var CONN = { connected: false };
+async function loadConn() {
+  if (MODE !== 'tablet' || CONN.busy) return;
+  const c = await fetch('/api/conn').then(r => r.json()).catch(() => null);
+  if (c && !CONN.busy) { CONN = c; renderConn(); }
+}
+function renderConn() {
+  if (MODE !== 'tablet') return;
+  // connected: the box is fixed – hide the network list and credentials until Disconnect
+  if (CONN.connected && SEL !== CONN.ssid) { SEL = CONN.ssid; try { localStorage.setItem('tb.ssid', SEL); } catch (e) {} }
+  $('netT').style.display = CONN.connected ? 'none' : '';
+  const b = $('connBtn'), s = $('connstate'), mine = CONN.connected && CONN.ssid === SEL;
+  b.style.display = ''; s.style.display = '';
+  if (CONN.busy) { b.textContent = CONN.busy; b.disabled = true; }
+  else { b.textContent = mine ? 'Disconnect' : 'Connect'; b.disabled = !!state.running || !SEL; }
+  const st = CONN.fw?.status, fwt = { tested: 'firmware tested', partly: 'firmware partly tested', untested: 'firmware NOT tested', unsupported: 'box NOT supported' }[st] || '';
+  if (CONN.busy) { s.className = 'connstate'; s.textContent = CONN.busy === 'Connecting…' ? `Connecting to "${SEL}": writing the WLAN key to the tablet, joining, logging in to the box… (up to 2 min)` : 'Disconnecting…'; }
+  else if (CONN.connected) {
+    s.className = 'connstate ' + (st === 'tested' ? 'ok' : 'warn');
+    s.textContent = `Connected to "${CONN.ssid}" · ${CONN.box.name} · FRITZ!OS ${CONN.fw.fw} · login OK · ${fwt}` + (mine ? '' : ` – select "${CONN.ssid}" to start, or Connect to the selected box`);
+  } else { s.className = 'connstate' + (CONN.msg ? ' bad' : ''); s.textContent = CONN.msg ? 'Not connected: ' + CONN.msg : 'Not connected – select a box and press Connect.'; }
+  renderState();
+}
+$('connBtn').onclick = async () => {
+  if (CONN.connected && CONN.ssid === SEL) {
+    if (!confirm(`Disconnect the tablet from "${SEL}"?\n\nThe tablet forgets its WLAN profile for this network.`)) return;
+    CONN = { connected: false, busy: 'Disconnecting…' }; renderConn();
+    const r = await fetch('/api/disconnect', { method: 'POST' }).then(r => r.json()).catch(e => ({ ok: false, msg: String(e) }));
+    addLog({ t: Date.now() / 1000, level: r.ok ? 'info' : 'error', msg: r.ok ? `tablet disconnected from "${r.ssid}"` : 'disconnect failed: ' + r.msg });
+    CONN = { connected: false }; renderConn(); renderNets(); loadNets(true); detect(); loadCfg(); return;
+  }
+  if (!SEL) return;
+  const ssid = SEL, body = { ssid, psk: $('cpsk').value, password: $('cpw').value };
+  CONN = { connected: false, busy: 'Connecting…' }; renderConn();
+  addLog({ t: Date.now() / 1000, msg: `connecting tablet to "${ssid}" …` });
+  const r = await fetch('/api/connect', { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, msg: String(e) }));
+  CONN = r.ok ? r : { connected: false, msg: r.msg };
+  addLog({ t: Date.now() / 1000, level: !r.ok ? 'error' : r.fw.status === 'tested' ? 'info' : 'warn',
+    msg: r.ok ? `connected to "${ssid}": ${r.box.name}, FRITZ!OS ${r.fw.fw}, login OK – ${r.fw.msg.split('\n')[0]}` : `connect to "${ssid}" failed: ${r.msg}` });
+  if (r.ok) CRED.dirty = false;
+  renderConn(); loadNets(false); loadCfg(); detect();
+  if (!r.ok) alert(`Could not connect to "${ssid}":\n\n${r.msg}`);
+  else if (r.fw.status !== 'tested') alert(r.fw.msg);
+};
+
+// ---------------------------------------------------------------- tablet: WLAN key / box password of the selected network
+let CRED = { ssid: null, known: false, dirty: false };
+async function loadCred(isKnown) {
+  CRED = { ssid: SEL, known: isKnown, dirty: false };
+  $('cpsk').value = ''; $('cpw').value = ''; showPw(false);
+  $('credNote').textContent = isKnown ? 'Saved on this tablet – tap the eye to show, edit and press Save.' : 'Saved on this tablet after the first successful login.';
+  if (!isKnown) return;
+  const want = SEL, k = await fetch('/api/known?ssid=' + encodeURIComponent(SEL)).then(r => r.json()).catch(() => null);
+  if (want !== CRED.ssid || CRED.dirty || !k?.ok) return;
+  $('cpsk').value = k.psk || ''; $('cpw').value = k.password || '';
+}
+['cpsk', 'cpw'].forEach(id => $(id).addEventListener('input', () => { CRED.dirty = true; if (CRED.known) $('credNote').textContent = 'Changed – press Save to keep it.'; }));
+$('credSave').onclick = async () => {
+  const r = await fetch('/api/known', { method: 'POST', body: JSON.stringify({ ssid: CRED.ssid, psk: $('cpsk').value, password: $('cpw').value }) })
+    .then(r => r.json()).catch(e => ({ ok: false, msg: String(e) }));
+  $('credNote').textContent = r.ok ? 'Saved.' : 'Not saved: ' + r.msg;
+  if (r.ok) { CRED.dirty = false; showPw(false); addLog({ t: Date.now() / 1000, msg: `saved new WLAN key / box password for "${CRED.ssid}"` }); }
+};
+// eye button on every password field: show / hide the text
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYEOFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.1 10.1 0 0 1 12 19c-7 0-11-7-11-7a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 7 11 7a18.6 18.6 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+document.querySelectorAll('input[type=password]').forEach(inp => {
+  const box = document.createElement('div'); box.className = 'pwbox'; inp.replaceWith(box); box.append(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'eye'; b.title = 'Show'; b.innerHTML = EYE; box.append(b);
+  b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.innerHTML = show ? EYEOFF : EYE; b.title = show ? 'Hide' : 'Show'; };
+});
+function showPw(show) { ['cpsk', 'cpw'].forEach(id => { const i = $(id); if ((i.type === 'text') !== show) i.parentNode.querySelector('.eye').click(); }); }
+
+// ---------------------------------------------------------------- tablet: band steering / channel of the connected box
+let CFG = null;
+const CH = { '2.4': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], '5': [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140] };
+async function loadCfg() {
+  if (MODE !== 'tablet') return;
+  CFG = await fetch('/api/boxcfg').then(r => r.json()).catch(() => null);
+  renderCfg();
+}
+function renderCfg() {
+  const box = $('cfgT'); if (MODE !== 'tablet' || !CFG) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const btns = ['steerBtn', 'chanApply', 'cfgReset', 'chansel'];
+  if (!CFG.ok) { $('cfgbox').textContent = ''; $('cfgstate').textContent = CFG.msg; btns.forEach(id => $(id).disabled = true); return; }
+  btns.forEach(id => $(id).disabled = false);
+  const c = CFG.cfg, band = $('band').value, o = CFG.orig, ch = v => v ? v : 'auto';
+  $('cfgbox').textContent = `${CFG.box.name} · …${CFG.box.serial.slice(-4)}`;
+  $('steerBtn').textContent = c.steering ? 'Band steering: ON – switch off' : 'Band steering: OFF – switch on';
+  $('chanband').textContent = `(${band} GHz)`;
+  const cur = c.mode === 'auto' ? 0 : (band === '5' ? c.chan5 : c.chan24);
+  $('chansel').innerHTML = '<option value="0">Auto (both bands)</option>' + CH[band].map(n => `<option value="${n}">${n}</option>`).join('');
+  $('chansel').value = String(CH[band].includes(cur) ? cur : 0);
+  $('cfgReset').disabled = !CFG.changed;
+  const md = m => m === 'auto' ? 'automatic settings' : 'adjusted settings';
+  $('cfgstate').textContent = `Now: ${md(c.mode)} · 2.4 GHz ${ch(c.chan24)} · 5 GHz ${ch(c.chan5)} · band steering ${c.steering ? 'on' : 'off'}`
+    + (CFG.changed && o ? ` · changed by this app – original: ${md(o.mode)}, 2.4 GHz ${ch(o.chan24)}, 5 GHz ${ch(o.chan5)}, band steering ${o.steering ? 'on' : 'off'}` : '');
+}
+async function cfgDo(body, what) {
+  if (!confirm(`${what}?\n\nThe box restarts its WLAN for this (about 20–60 s). No other setting is changed.`)) return;
+  ['steerBtn', 'chanApply', 'cfgReset', 'chansel'].forEach(id => $(id).disabled = true);
+  $('cfgstate').textContent = 'Applying – the box restarts its WLAN, this takes up to a minute…';
+  addLog({ t: Date.now() / 1000, msg: `box: ${what} …` });
+  const r = await fetch('/api/boxcfg', { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, msg: String(e) }));
+  const other = r.othersChanged || [];
+  addLog({ t: Date.now() / 1000, level: !r.ok ? 'error' : other.length ? 'warn' : 'info',
+    msg: !r.ok ? `box: ${what} failed – ${r.msg}` : `box: ${what} – done${r.msg ? ' (' + r.msg + ')' : ''}` + (other.length ? ` – WARNING, also different now: ${other.join(', ')}` : ' – all other settings unchanged') });
+  await loadCfg();
+}
+$('steerBtn').onclick = () => CFG?.ok && cfgDo({ steering: !CFG.cfg.steering }, `Switch band steering ${CFG.cfg.steering ? 'off' : 'on'}`
+  + (CFG.cfg.mode === 'auto' ? ' (the box only allows this with adjusted channel settings – both channels stay automatic)' : ''));
+$('chanApply').onclick = () => { const n = +$('chansel').value, b = $('band').value;
+  cfgDo({ band: b, channel: n }, n ? `Set ${b} GHz to fixed channel ${n}` : 'Set automatic channel selection (both bands)'); };
+$('cfgReset').onclick = () => cfgDo({ reset: true }, 'Restore the original channel and band steering settings');
+
+async function boot() {
+  try { const c = await fetch('/api/config').then(r => r.ok ? r.json() : {}); MODE = c.mode || 'router'; } catch (e) {}
+  if (MODE === 'tablet') {
+    $('ctlR').style.display = 'none'; $('ctlT').style.display = 'contents'; $('pwR').style.display = 'none'; $('netT').style.display = '';
+    try { SEL = localStorage.getItem('tb.ssid'); const n = localStorage.getItem('tb.band'); if (n) $('band').value = n; } catch (e) {}
+    $('band').onchange = () => { applyBandView(); loadNets(true); renderCfg(); };
+    loadCfg(); loadConn(); setInterval(() => { if (!state.running) loadConn(); }, 10000);
+    $('rescan').onclick = () => loadNets(true);
+    loadNets(true);
+    document.querySelector('#boxline').textContent = 'Tablet · FRITZ!Box WLAN test';
+  }
+  connect(); loadRuns(); detect(); setInterval(() => { if (!state.running) detect(); }, 15000);
+}
+boot();
+</script>
+</body>
+</html>
